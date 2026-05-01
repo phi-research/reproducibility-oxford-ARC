@@ -1,0 +1,22 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local SLURM run artefacts
+output_*.out
+output_*.err
+slurm-*.out
+
+# Local config / secrets
+.env
+.env.local
+*.pem
+credentials.json
+
+# Outputs (cluster results pulled back locally)
+results/
+outputs/
