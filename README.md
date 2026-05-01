@@ -2,7 +2,7 @@
 
 This repository is the **Planetary Health Informatics Lab's** shared playbook for reproducing experiments on the University of Oxford **Advanced Research Computing (ARC)** facility — specifically the **HTC (High-Throughput Computing)** cluster. It documents the exact steps used by the lab on ARC; the workflow generalises to any SLURM-managed HPC environment with minor edits to paths and partition names.
 
-It is referenced from our paper-specific READMEs in [`phi-research/papers`](https://github.com/phi-research/papers) so a single source of truth captures the cluster workflow once.
+It is referenced from our model-specific READMEs in [`phi-research/models`](https://github.com/phi-research/models) so a single source of truth captures the cluster workflow once.
 
 > **References**
 > - Oxford ARC user guide: <https://arc-user-guide.readthedocs.io/>
