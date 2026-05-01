@@ -6,9 +6,13 @@ It is referenced from our paper-specific READMEs in [`phi-research/papers`](http
 
 > **References**
 > - Oxford ARC user guide: <https://arc-user-guide.readthedocs.io/>
+> - Oxford ARC software guide: <https://arc-software-guide.readthedocs.io/>
+> - ARC module list: <https://arc-module-list.readthedocs.io/>
+> - "Getting Started with ARC" (Hilary Term 2026) slide deck: [`slides/ARC-Getting_Started_With_ARC-2026_Hilary.pdf`](slides/ARC-Getting_Started_With_ARC-2026_Hilary.pdf)
 > - ARC Introduction (Oxford SSO required): [Introduction to ARC — Research & Innovation intranet](https://unioxfordnexus.sharepoint.com/sites/OxIntranet-research-innovation/SitePages/ARC-Introduction-to-ARC.aspx)
 > - Login host: `arc-login.arc.ox.ac.uk` (single entry point for both ARC and HTC clusters)
 > - Lab account on ARC: `orms1036`
+> - Support: <support@arc.ox.ac.uk>
 
 ---
 
@@ -25,23 +29,103 @@ The `-X` flag enables X11 forwarding so that any plotting windows produced by in
 
 ---
 
-## 1. Environment Setup
+## 1. First test — Hello World
 
-All code targets **Python 3.11** with PyTorch, NumPy, Pandas, scikit-learn, Matplotlib, Seaborn, and SciPy. Create a dedicated Conda environment in your project space:
+Before running anything heavy, prove the cluster path works end-to-end with a 5-second job on the `devel` partition (10-min cap, intended for exactly this kind of smoke test). The script is in this repo: [`helloworld.sh`](helloworld.sh).
+
+### a. Copy it onto ARC
+
+From your **local** machine:
 
 ```bash
-conda create --prefix /path/to/env python=3.11 -y
-source activate /path/to/env
-pip install torch numpy pandas scikit-learn matplotlib seaborn scipy
+scp helloworld.sh orms1036@arc-login.arc.ox.ac.uk:/home/orms1036/
 ```
 
-A pinned spec is provided in [`requirements.txt`](requirements.txt).
+### b. Submit it
 
-> **Tip:** keep the env on the cluster's project / scratch filesystem (e.g. `$DATA` or `$SCRATCH`), not in `/home/orms1036` — home quotas are small and Conda envs can be 5–10 GB.
+After `ssh -X orms1036@arc-login.arc.ox.ac.uk`:
+
+```bash
+cd /home/orms1036
+sbatch helloworld.sh
+# -> "Submitted batch job 12345"
+```
+
+### c. Watch it run
+
+```bash
+squeue -u orms1036                  # PD = pending, R = running, CG = completing
+sacct -j 12345 --format=JobID,State,Elapsed,ExitCode   # post-mortem
+```
+
+### d. Read the output
+
+When the job finishes (a few seconds) two files appear in `/home/orms1036/`:
+
+```bash
+cat helloworld_12345.out
+cat helloworld_12345.err            # should be empty
+```
+
+A successful run looks roughly like:
+
+```text
+Hello, world!
+--------------------------------
+Job ID         : 12345
+Job name       : helloworld
+Partition      : devel
+Node list      : htc-g039
+Working dir    : /home/orms1036
+Started at     : 2026-05-01T14:32:11+01:00
+Hostname       : htc-g039.arc.ox.ac.uk
+Whoami         : orms1036
+--------------------------------
+Finished at    : 2026-05-01T14:32:16+01:00
+```
+
+If you see that, your account, file paths, and SLURM submission all work — you're ready to run the real script in Section 3.
 
 ---
 
-## 2. Data Preparation
+## 2. Environment Setup
+
+All code targets **Python 3.11** with PyTorch, NumPy, Pandas, scikit-learn, Matplotlib, Seaborn, and SciPy. ARC ships a central Anaconda3 module — load it on an interactive node, then create a private Conda env under `$DATA` (the 5 TiB project space, not your 15 GiB `$HOME`):
+
+```bash
+# Grab an interactive node first — building envs on the login node is discouraged
+srun -p interactive --pty /bin/bash
+
+module load Anaconda3
+export CONPREFIX=$DATA/phi-env
+conda create --prefix $CONPREFIX python=3.11 -y
+source activate $CONPREFIX
+pip install -r requirements.txt           # or: pip install torch numpy pandas ...
+```
+
+For GPU work also load CUDA:
+
+```bash
+module spider CUDA
+module load CUDA/<version>                # pick one matching your torch wheel
+```
+
+A pinned spec is provided in [`requirements.txt`](requirements.txt). Storage primer (from the ARC slides):
+
+| Variable    | Path                              | Use for                                       | Quota         |
+|-------------|-----------------------------------|-----------------------------------------------|---------------|
+| `$HOME`     | `/home/orms1036`                  | Login shells, tiny scripts                    | 15 GiB        |
+| `$DATA`     | `/data/<project>/<username>`      | Conda envs, datasets, project outputs         | 5 TiB shared  |
+| `$SCRATCH`  | shared file-system (job-visible)  | Multi-node temp data                          | per-job       |
+| `$TMPDIR`   | local to the compute node         | Single-node temp data                         | per-job       |
+
+Check with `myquota` (storage) and `mybalance` (compute credits).
+
+> **Tip:** keep the env on `$DATA`, **not** in `/home/orms1036` — home quotas are small and Conda envs can be 5–10 GB.
+
+---
+
+## 3. Data Preparation
 
 Upload your code and datasets from your local machine to your home on ARC:
 
@@ -55,7 +139,7 @@ For larger datasets, prefer `rsync -avz --progress …` so partial transfers can
 
 ---
 
-## 3. SLURM Batch Script
+## 4. SLURM Batch Script
 
 Save [`run.sh`](run.sh) into `/home/orms1036/` on the cluster (edit the `cd`, `--output`, and `--error` paths if your scripts live elsewhere):
 
@@ -96,7 +180,7 @@ sacct -u orms1036 --format=JobID,JobName,State,Elapsed,MaxRSS  # post-mortem
 
 ---
 
-## 4. Retrieve Results
+## 5. Retrieve Results
 
 Once the job has finished, pull the outputs back to your local machine:
 
@@ -108,7 +192,7 @@ The `output_<jobid>.out` / `output_<jobid>.err` files contain the captured stdou
 
 ---
 
-## 5. Hardware
+## 6. Hardware
 
 All headline experiments were run on a single **NVIDIA H100** GPU node of the Oxford HTC cluster:
 
